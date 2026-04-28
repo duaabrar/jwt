@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern Auth System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body class="bg-gray-100 flex items-center justify-center h-screen">
+
+    <div id="auth-container" class="bg-white p-8 rounded-xl shadow-2xl w-full max-w-md">
+        <div class="text-center mb-8">
+            <h1 id="form-title" class="text-3xl font-bold text-gray-800">Welcome Back</h1>
+            <p id="form-subtitle" class="text-gray-500">Please enter your details</p>
+        </div>
+
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700">Email Address</label>
+                <input type="email" id="email" class="w-full mt-1 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition" placeholder="abcd@gmail.com">
+                <p id="email-error" class="text-red-500 text-[10px] mt-1 hidden">Wrong format! Example: abcd@gmail.com</p>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-medium text-gray-700">Password</label>
+                <div class="relative mt-1">
+                    <input type="password" id="password" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition" placeholder="••••••••">
+                    <button type="button" onclick="togglePasswordVisibility()" class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-blue-600">
+                        <i id="eye-icon" class="fas fa-eye"></i>
+                    </button>
+                </div>
+                <p id="pass-error" class="text-red-500 text-[10px] mt-1 hidden leading-tight">Password: 8+ chars, Uppercase, Lowercase, Number & Special char (!@#$).</p>
+            </div>
+            
+            <button onclick="handleSubmit()" id="main-btn" class="w-full bg-blue-600 text-white p-3 rounded-lg font-semibold hover:bg-blue-700 transition active:scale-95">Sign In</button>
+        </div>
+
+        <p class="mt-6 text-center text-sm text-gray-600">
+            <span id="toggle-text">Don't have an account?</span>
+            <button onclick="toggleAuth()" class="text-blue-600 font-bold hover:underline ml-1" id="toggle-btn">Sign Up</button>
+        </p>
+    </div>
+
+    <div id="dashboard" class="hidden bg-white p-10 rounded-xl shadow-2xl text-center">
+        <h1 class="text-3xl font-bold text-green-600 mb-4">Success! 🎉</h1>
+        <p class="text-gray-600 mb-6">You are successfully authorized via JWT.</p>
+        <button onclick="logout()" class="bg-red-500 text-white px-6 py-2 rounded-lg hover:bg-red-600 transition">Sign Out</button>
+    </div>
+
+    <script>
+        let isLogin = true;
+
+        function togglePasswordVisibility() {
+            const passwordInput = document.getElementById('password');
+            const eyeIcon = document.getElementById('eye-icon');
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                eyeIcon.classList.replace('fa-eye', 'fa-eye-slash');
+            } else {
+                passwordInput.type = 'password';
+                eyeIcon.classList.replace('fa-eye-slash', 'fa-eye');
+            }
+        }
+
+        function toggleAuth() {
+            isLogin = !isLogin;
+            document.getElementById('form-title').innerText = isLogin ? "Welcome Back" : "Create Account";
+            document.getElementById('main-btn').innerText = isLogin ? "Sign In" : "Sign Up";
+            document.getElementById('toggle-text').innerText = isLogin ? "Don't have an account?" : "Already have an account?";
+            document.getElementById('toggle-btn').innerText = isLogin ? "Sign Up" : "Sign In";
+            hideErrors();
+        }
+
+        function hideErrors() {
+            document.getElementById('email-error').classList.add('hidden');
+            document.getElementById('pass-error').classList.add('hidden');
+            document.querySelectorAll('input').forEach(i => i.classList.remove('border-red-500'));
+        }
+
+        async function handleSubmit() {
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value.trim();
+            const endpoint = isLogin ? 'login' : 'register';
+
+            let hasError = false;
+            hideErrors();
+
+           
+            const emailPattern = /^[a-z0-9._]+@gmail\.com$/;
+            if (!emailPattern.test(email)) {
+                document.getElementById('email-error').classList.remove('hidden');
+                document.getElementById('email').classList.add('border-red-500');
+                hasError = true;
+            }
+
+  
+            const passPattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+            if (!isLogin && !passPattern.test(password)) {
+                document.getElementById('pass-error').classList.remove('hidden');
+                document.getElementById('password').classList.add('border-red-500');
+                hasError = true;
+            } else if (isLogin && password === "") {
+                
+                document.getElementById('password').classList.add('border-red-500');
+                hasError = true;
+            }
+
+            if (hasError) return;
+
+            try {
+                const res = await fetch(`http://localhost:5000/${endpoint}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    if (isLogin) {
+                        localStorage.setItem('userToken', data.token);
+                        renderView();
+                    } else {
+                        alert("Account created! Now Sign In.");
+                        toggleAuth();
+                    }
+                } else {
+                    alert(data.message);
+                }
+            } catch (err) {
+                alert("Backend server off is off!");
+            }
+        }
+
+        function renderView() {
+            const token = localStorage.getItem('userToken');
+            if (token) {
+                document.getElementById('auth-container').classList.add('hidden');
+                document.getElementById('dashboard').classList.remove('hidden');
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('userToken');
+            location.reload();
+        }
+
+        window.onload = renderView;
+    </script>
+</body>
+</html>
